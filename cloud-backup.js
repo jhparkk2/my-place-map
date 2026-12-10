@@ -8,7 +8,8 @@
  section.className="backup";
  section.innerHTML=[
   '<h3>☁️ 내 기록 서버 백업 (시험 기능)</h3>',
-  '<p>이메일로 로그인한 뒤 장소·후기·사진을 비공개 공간에 보관할 수 있어요. 다른 기기에서는 같은 이메일로 로그인해 <strong>없는 기록만 추가</strong>할 수 있습니다.</p>',
+  '<p>카카오 또는 이메일로 로그인한 뒤 장소·후기·사진을 비공개 공간에 보관할 수 있어요. 다른 기기에서는 같은 계정으로 로그인해 <strong>없는 기록만 추가</strong>할 수 있습니다.</p>',
+  '<div class="actions"><button type="button" class="btn kakao-share-btn" id="cloudKakaoSignIn">카카오로 시작하기</button></div>',
   '<label class="field" for="cloudEmail"><span>백업용 이메일</span><input id="cloudEmail" type="email" autocomplete="email" inputmode="email" placeholder="example@email.com" maxlength="254"></label>',
   '<div class="actions"><button type="button" class="btn secondary" id="cloudEmailSignIn">이메일 로그인 링크 보내기</button><button type="button" class="btn light" id="cloudSignOut" hidden>로그아웃</button></div>',
   '<p class="subtle" id="cloudAccountStatus" role="status" aria-live="polite">로그인 상태 확인 중…</p>',
@@ -19,21 +20,22 @@
  var warning=panel.querySelector(".alert");
  panel.insertBefore(section,warning||null);
  function id(key){return document.getElementById(key);}
- var email=id("cloudEmail"), login=id("cloudEmailSignIn"), logout=id("cloudSignOut"),
+ var email=id("cloudEmail"), login=id("cloudEmailSignIn"), kakao=id("cloudKakaoSignIn"), logout=id("cloudSignOut"),
  upload=id("cloudUpload"), restore=id("cloudRestore"),
  account=id("cloudAccountStatus"), status=id("cloudStatus"),busy=false,currentUser=null;
  function message(s){status.textContent=s;}
  function canUse(){return !!(currentUser&&(!window.nawabomAccountGuard||window.nawabomAccountGuard.compatible(currentUser)));}
- function setBusy(value){busy=value;login.disabled=value;logout.disabled=value||!currentUser;upload.disabled=value||!canUse();restore.disabled=value||!canUse();}
- function validUser(user){return !!(user&&user.id&&user.email&&user.is_anonymous!==true);}
+ function setBusy(value){busy=value;login.disabled=value;kakao.disabled=value;logout.disabled=value||!currentUser;upload.disabled=value||!canUse();restore.disabled=value||!canUse();}
+ function validUser(user){return !!(user&&user.id&&user.is_anonymous===false&&(user.email||user.app_metadata&&user.app_metadata.provider==="kakao"));}
+ function accountLabel(user){var meta=user.user_metadata||{};return user.email||String(meta.name||meta.full_name||meta.preferred_username||"카카오 회원");}
  function friendlyError(err){
   var m=String(err&&err.message||err||"알 수 없는 오류");
   if(/bucket not found|not found|404/i.test(m))return "서버 백업 공간을 찾지 못했어요. Supabase 설정 파일을 먼저 적용해 주세요. ("+m+")";
-  if(/row-level security|unauthorized|forbidden|403/i.test(m))return "백업 접근 권한을 확인해 주세요. 이메일 로그인 여부와 서버 정책을 점검해야 해요. ("+m+")";
+  if(/row-level security|unauthorized|forbidden|403/i.test(m))return "백업 접근 권한을 확인해 주세요. 로그인 여부와 서버 정책을 점검해야 해요. ("+m+")";
   return m;
  }
  function storageAndPath(){
-  if(!currentUser)throw Error("이메일 로그인이 필요해요.");
+  if(!currentUser)throw Error("로그인이 필요해요.");
   if(window.nawabomAccountGuard)window.nawabomAccountGuard.claim(currentUser);
   return {storage:bridge.client().storage.from(BUCKET),path:currentUser.id+"/"+FILE};
  }
@@ -49,21 +51,29 @@
   try{
    currentUser=await userFromServer();
    if(currentUser){
-    account.textContent=canUse()?"✅ 이메일 계정 연결: "+currentUser.email:
-     "⚠️ 다른 이메일 계정이 연결돼 있어요. 현재 기기의 기록을 보호하기 위해 서버 백업·복원을 차단했습니다. 로그아웃한 뒤 원래 이메일로 로그인해 주세요.";
-    email.value=currentUser.email;
+    account.textContent=canUse()?"✅ 계정 연결: "+accountLabel(currentUser):
+     "⚠️ 다른 계정이 연결돼 있어요. 현재 기기의 기록을 보호하기 위해 서버 백업·복원을 차단했습니다. 로그아웃한 뒤 원래 계정으로 로그인해 주세요.";
+    email.value=currentUser.email||"";
     email.disabled=true;
-    login.hidden=true;logout.hidden=false;
+    login.hidden=true;kakao.hidden=true;logout.hidden=false;
    }else{
-    account.textContent="현재 개인 서버 백업 계정이 연결되지 않았어요. 이메일 로그인 후 사용할 수 있어요.";
-    email.disabled=false;login.hidden=false;logout.hidden=true;
+    account.textContent="현재 개인 서버 백업 계정이 연결되지 않았어요. 카카오 또는 이메일 로그인 후 사용할 수 있어요.";
+    email.disabled=false;login.hidden=false;kakao.hidden=false;logout.hidden=true;
    }
   }catch(err){
    currentUser=null;
    account.textContent="로그인 상태를 확인할 수 없어요: "+friendlyError(err);
-   email.disabled=false;login.hidden=false;logout.hidden=true;
+   email.disabled=false;login.hidden=false;kakao.hidden=false;logout.hidden=true;
   }finally{setBusy(false);}
  }
+ kakao.addEventListener("click",async function(){
+  if(busy||currentUser)return;
+  setBusy(true);message("카카오 로그인으로 이동하고 있어요…");
+  try{
+   var r=await bridge.client().auth.signInWithOAuth({provider:"kakao",options:{redirectTo:window.location.origin+window.location.pathname}});
+   if(r.error)throw r.error;
+  }catch(err){message("⚠️ 카카오 로그인 실패: "+friendlyError(err));setBusy(false);}
+ });
  login.addEventListener("click",async function(){
   if(busy)return;
   var address=email.value.trim();
@@ -81,7 +91,7 @@
  });
  logout.addEventListener("click",async function(){
   if(busy||!currentUser)return;
-  if(!confirm("이메일 계정에서 로그아웃할까요?\n\n주의: 로그아웃해도 이 기기의 장소·사진·후기는 삭제되지 않으며 Safari를 열면 계속 볼 수 있습니다. 공용 기기라면 사용하지 마세요."))return;
+  if(!confirm("현재 계정에서 로그아웃할까요?\n\n주의: 로그아웃해도 이 기기의 장소·사진·후기는 삭제되지 않으며 Safari를 열면 계속 볼 수 있습니다. 공용 기기라면 사용하지 마세요."))return;
   setBusy(true);
   try{
    var r=await bridge.client().auth.signOut({scope:"local"});
@@ -107,7 +117,7 @@
    message(records.length+"개 장소를 비공개 서버에 업로드하고 있어요…");
    var result=await config.storage.upload(config.path,blob,{contentType:"application/json",upsert:true,cacheControl:"0"});
    if(result.error)throw result.error;
-   message("✅ "+records.length+"개 장소를 서버에 백업했어요. 업로드 시각: "+new Date().toLocaleString("ko-KR")+" (이메일 계정 전용)");
+   message("✅ "+records.length+"개 장소를 서버에 백업했어요. 업로드 시각: "+new Date().toLocaleString("ko-KR")+" (로그인 계정 전용)");
   }catch(err){message("⚠️ 서버 백업 실패: "+friendlyError(err));}
   finally{setBusy(false);}
  });
@@ -131,5 +141,6 @@
   }catch(err){message("⚠️ 복원 실패: "+friendlyError(err));}
   finally{setBusy(false);}
  });
+ try{bridge.client().auth.onAuthStateChange(function(){setTimeout(refresh,0);});}catch(e){}
  refresh();
 })();
