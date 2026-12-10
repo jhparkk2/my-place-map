@@ -42,7 +42,7 @@
    throw r.error;
   }
   var u=r.data&&r.data.user;
-  return u&&u.id&&u.is_anonymous===false&&(u.email||u.app_metadata&&u.app_metadata.provider==="kakao")?u:null;
+  return u&&u.id&&u.is_anonymous!==true&&(u.email||u.is_anonymous===false&&u.app_metadata&&u.app_metadata.provider==="kakao")?u:null;
  }
  async function refreshAccount(){
   try{
