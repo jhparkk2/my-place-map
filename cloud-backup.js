@@ -26,8 +26,8 @@
  function message(s){status.textContent=s;}
  function canUse(){return !!(currentUser&&(!window.nawabomAccountGuard||window.nawabomAccountGuard.compatible(currentUser)));}
  function setBusy(value){busy=value;login.disabled=value;kakao.disabled=value;logout.disabled=value||!currentUser;upload.disabled=value||!canUse();restore.disabled=value||!canUse();}
- function validUser(user){return !!(user&&user.id&&user.is_anonymous===false&&(user.email||user.app_metadata&&user.app_metadata.provider==="kakao"));}
- function accountLabel(user){var meta=user.user_metadata||{};return user.email||String(meta.name||meta.full_name||meta.preferred_username||"카카오 회원");}
+ function validUser(user){return !!(user&&user.id&&user.is_anonymous!==true&&(user.email||user.is_anonymous===false&&user.app_metadata&&user.app_metadata.provider==="kakao"));}
+ function accountLabel(user){var meta=user.user_metadata||{};return user.email||String(meta.name||meta.full_name||meta.nickname||meta.preferred_username||"카카오 회원");}
  function friendlyError(err){
   var m=String(err&&err.message||err||"알 수 없는 오류");
   if(/bucket not found|not found|404/i.test(m))return "서버 백업 공간을 찾지 못했어요. Supabase 설정 파일을 먼저 적용해 주세요. ("+m+")";
