@@ -25,7 +25,7 @@
   }catch(e){return "__unavailable__";}
  }
  function compatible(user){
-  if(!user||!user.id||user.is_anonymous!==false||!(user.email||user.app_metadata&&user.app_metadata.provider==="kakao"))return false;
+  if(!user||!user.id||user.is_anonymous===true||!(user.email||user.is_anonymous===false&&user.app_metadata&&user.app_metadata.provider==="kakao"))return false;
   var owner=storedOwner();
   return !owner||owner===user.id;
  }
@@ -99,7 +99,7 @@
    var u=result.data&&result.data.user;
    var count=(await bridge.readLocal()).length;
    if(id!==refreshId)return;
-   if(!u||!u.id||u.is_anonymous!==false||!(u.email||u.app_metadata&&u.app_metadata.provider==="kakao")){
+   if(!u||!u.id||u.is_anonymous===true||!(u.email||u.is_anonymous===false&&u.app_metadata&&u.app_metadata.provider==="kakao")){
     status.textContent="체험 모드 · 이 기기에서 "+count+"개 장소를 볼 수 있어요. 로그인하면 서버 백업과 동기화를 사용할 수 있습니다.";
     return;
    }
@@ -107,7 +107,7 @@
     status.textContent="⚠️ 계정 확인 필요 · "+count+"개 장소는 이 브라우저에 남아 있어요. 다른 계정과의 서버 연결은 안전을 위해 차단했습니다.";
     return;
    }
-   status.textContent="✅ 로그인: "+(u.email||String((u.user_metadata||{}).name||(u.user_metadata||{}).full_name||"카카오 회원"))+" · 이 기기 장소 "+count+"개 · 서버 백업/자동 동기화는 아래에서 관리할 수 있어요.";
+   status.textContent="✅ 로그인: "+(u.email||String((u.user_metadata||{}).name||(u.user_metadata||{}).full_name||(u.user_metadata||{}).nickname||"카카오 회원"))+" · 이 기기 장소 "+count+"개 · 서버 백업/자동 동기화는 아래에서 관리할 수 있어요.";
   }catch(e){if(id===refreshId)status.textContent="로그인 또는 기기 기록 상태를 확인하지 못했어요: "+errorText(e);}
  }
  window.addEventListener("nawabom:local-change",refresh);
