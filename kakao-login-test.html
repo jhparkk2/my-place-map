@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>나와봄 카카오 로그인 테스트</title><style>body{margin:0;background:#fff5ed;color:#453930;font:17px system-ui,sans-serif}main{max-width:480px;margin:32px auto;padding:20px}section{background:white;border:1px solid #e8d8cd;border-radius:20px;padding:24px}h1{font-size:25px}button{width:100%;border:0;border-radius:12px;padding:16px;margin:8px 0;font:inherit;font-weight:bold;background:#fee500;color:#222}button#out{background:#e8f2ec;color:#245b45}button:disabled{opacity:.5}p{line-height:1.6}small{color:#6c625a}#status{white-space:pre-wrap;overflow-wrap:anywhere}</style></head>
+<body><main><h1>🌱 나와봄 · 카카오 로그인 테스트</h1><section><p>v4.39 인증 전용 테스트. 기존 나와봄의 장소 기록, 사진, 백업, 동기화에는 접근하지 않습니다.</p><p id="status" role="status" aria-live="polite">로그인 상태 확인 중…</p><button id="login" disabled>카카오로 로그인</button><button id="out" disabled>로그아웃</button><small>테스트 후 로그아웃해 주세요. 기존 운영 앱은 별도로 유지됩니다.</small></section></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(async()=>{
+const status=document.getElementById("status"),login=document.getElementById("login"),out=document.getElementById("out");
+const show=(s)=>{status.textContent=s;};
+if(!window.supabase){show("인증 라이브러리를 불러오지 못했습니다.");return;}
+const client=window.supabase.createClient("https://axnipmcwpevjofnpcqpj.supabase.co","sb_publishable_ljzv4HLzBV7ZSerkWaIlcQ_hepJ-s77",{auth:{storageKey:"nawabom-kakao-login-test-v439",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce"}});
+const isMember=u=>!!(u&&u.id&&u.is_anonymous===false&&u.app_metadata&&["kakao","custom:kakao-login"].includes(u.app_metadata.provider));
+async function refresh(){
+try{
+const s=await client.auth.getSession();
+if(s.error)throw s.error;
+if(!s.data.session){show("로그인되지 않았습니다.");login.disabled=false;out.disabled=true;return;}
+const r=await client.auth.getUser();
+if(r.error)throw r.error;
+const u=r.data.user, meta=u?.user_metadata||{};
+show(isMember(u)?"카카오 로그인 성공!\n회원: "+String(meta.name||meta.full_name||meta.nickname||meta.preferred_username||"카카오 회원")+"\n이메일 없는 회원 인식: "+(!u.email?"성공":"이메일 있음"):"로그인 세션은 있으나 카카오 회원 판정이 일치하지 않습니다.");
+login.disabled=true;out.disabled=false;
+}catch(e){show("로그인 상태를 확인하지 못했습니다. 다시 로그인해 주세요.");login.disabled=false;out.disabled=false;}
+}
+login.onclick=async()=>{login.disabled=true;show("카카오 로그인으로 이동 중…");try{const r=await client.auth.signInWithOAuth({provider:"custom:kakao-login",options:{redirectTo:location.origin+location.pathname}});if(r.error)throw r.error;}catch(e){show("로그인 요청 실패: "+(e?.name||"인증 오류"));login.disabled=false;}};
+out.onclick=async()=>{out.disabled=true;try{const r=await client.auth.signOut({scope:"local"});if(r.error)throw r.error;await refresh();}catch(e){show("로그아웃 실패. 다시 시도해 주세요.");out.disabled=false;}};
+const params=new URLSearchParams(location.search);const hash=new URLSearchParams(location.hash.slice(1));if(params.has("error")||hash.has("error")){show("카카오 인증 오류가 반환되었습니다. 리다이렉트 설정을 확인해 주세요.");login.disabled=false;return;}
+await refresh();
+client.auth.onAuthStateChange(()=>{setTimeout(refresh,0);});
+})();
+</script></body></html>
