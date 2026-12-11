@@ -26,7 +26,7 @@
  function message(s){status.textContent=s;}
  function canUse(){return !!(currentUser&&(!window.nawabomAccountGuard||window.nawabomAccountGuard.compatible(currentUser)));}
  function setBusy(value){busy=value;login.disabled=value;kakao.disabled=value;logout.disabled=value||!currentUser;upload.disabled=value||!canUse();restore.disabled=value||!canUse();}
- function validUser(user){return !!(user&&user.id&&user.is_anonymous!==true&&(user.email||user.is_anonymous===false&&user.app_metadata&&user.app_metadata.provider==="kakao"));}
+ function validUser(user){return !!(user&&user.id&&user.is_anonymous!==true&&(user.email||user.is_anonymous===false&&user.app_metadata&&["kakao","custom:kakao-login"].includes(user.app_metadata.provider)));}
  function accountLabel(user){var meta=user.user_metadata||{};return user.email||String(meta.name||meta.full_name||meta.nickname||meta.preferred_username||"카카오 회원");}
  function friendlyError(err){
   var m=String(err&&err.message||err||"알 수 없는 오류");
@@ -70,7 +70,7 @@
   if(busy||currentUser)return;
   setBusy(true);message("카카오 로그인으로 이동하고 있어요…");
   try{
-   var r=await bridge.client().auth.signInWithOAuth({provider:"kakao",options:{redirectTo:window.location.origin+window.location.pathname}});
+   var r=await bridge.client().auth.signInWithOAuth({provider:"custom:kakao-login",options:{redirectTo:window.location.origin+window.location.pathname}});
    if(r.error)throw r.error;
   }catch(err){message("⚠️ 카카오 로그인 실패: "+friendlyError(err));setBusy(false);}
  });
