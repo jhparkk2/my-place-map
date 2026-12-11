@@ -4,7 +4,7 @@
 
 ## 설정 확인
 - 카카오 로그인 ON, 닉네임 동의, 프로필 사진 선택 동의. 이메일 미사용.
-- Supabase Kakao 활성화 및 Allow users without an email ON, 최신 Client Secret 저장.
+- Supabase Custom Provider `custom:kakao-login` 활성화, Allow users without email ON, 최신 Client Secret 저장. 기존 Kakao 제공자는 유지. OIDC issuer `https://kauth.kakao.com`, scopes `openid, profile_nickname, profile_image`, 카카오 OpenID Connect ON. 이메일 권한은 요청하지 않는다.
 - 카카오 로그인 Redirect URI는 Supabase 대시보드에서 복사한 callback과 정확히 일치하는지 저장 후 확인.
 - Supabase Site URL / Redirect URLs에 기존 웹앱 주소 유지.
 - 이미 노출된 비즈니스 인증 시크릿도 재발급. 키나 시크릿은 코드/이슈/로그에 기록하지 않는다.
@@ -12,7 +12,7 @@
 ## 운영 반영 전 검증
 - 테스트 환경에서 기존 이메일 로그인, 카카오 최초 가입, 재로그인, 로그인 취소, 로그아웃, 이메일 없는 계정 인식 및 닉네임 표시 확인.
 - 익명 세션에서 카카오 로그인 후 UID가 달라질 수 있다. 익명 계정의 공유/좋아요 등은 자동 이전하지 않는다.
-- 기존 이메일 계정과 카카오 계정의 UID가 다르면 기기 소유자 보호 장치를 우회하지 않는다. 기존 JSON 백업을 확보한 뒤 별도 브라우저/테스트 데이터로 점검한다.
+- 기존 이메일 계정과 카카오 계정의 UID가 다르면 기기 소유자 보호 장치를 우회하지 않는다. 기존 기록이 있는 경우 JSON 백업을 확보한 뒤 별도 브라우저/테스트 데이터로 점검한다.
 - 로그인/로그아웃만으로 로컬 IndexedDB 기록을 지우거나 다른 계정으로 업로드하지 않는지 확인. 로그아웃 후 기기 기록이 보이는 기존 동작은 공용 기기에서 안전하지 않다.
 - 백업/복원/동기화의 회원 UID별 경로 및 실제 Supabase RLS 정책을 별도 계정 두 개로 검증. 자동 동기화 기본 OFF 확인.
 - 기존 서비스워커 캐시 갱신 및 아이폰 Safari/PWA 확인.
