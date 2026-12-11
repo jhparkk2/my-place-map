@@ -25,7 +25,7 @@
   }catch(e){return "__unavailable__";}
  }
  function compatible(user){
-  if(!user||!user.id||user.is_anonymous===true||!(user.email||user.is_anonymous===false&&user.app_metadata&&user.app_metadata.provider==="kakao"))return false;
+  if(!user||!user.id||user.is_anonymous===true||!(user.email||user.is_anonymous===false&&user.app_metadata&&["kakao","custom:kakao-login"].includes(user.app_metadata.provider)))return false;
   var owner=storedOwner();
   return !owner||owner===user.id;
  }
@@ -99,7 +99,7 @@
    var u=result.data&&result.data.user;
    var count=(await bridge.readLocal()).length;
    if(id!==refreshId)return;
-   if(!u||!u.id||u.is_anonymous===true||!(u.email||u.is_anonymous===false&&u.app_metadata&&u.app_metadata.provider==="kakao")){
+   if(!u||!u.id||u.is_anonymous===true||!(u.email||u.is_anonymous===false&&u.app_metadata&&["kakao","custom:kakao-login"].includes(u.app_metadata.provider))){
     status.textContent="체험 모드 · 이 기기에서 "+count+"개 장소를 볼 수 있어요. 로그인하면 서버 백업과 동기화를 사용할 수 있습니다.";
     return;
    }
