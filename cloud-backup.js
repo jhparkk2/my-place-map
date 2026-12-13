@@ -24,6 +24,12 @@
  upload=id("cloudUpload"), restore=id("cloudRestore"),
  account=id("cloudAccountStatus"), status=id("cloudStatus"),busy=false,currentUser=null;
  function message(s){status.textContent=s;}
+ var KAKAO_PENDING="nawabom-kakao-return-v439";
+ function clearPending(){try{sessionStorage.removeItem(KAKAO_PENDING);}catch(e){}}
+ function pendingKakao(){try{var stamp=Number(sessionStorage.getItem(KAKAO_PENDING));return stamp>0&&Date.now()-stamp>=0&&Date.now()-stamp<15*60*1000;}catch(e){return false;}}
+ function kakaoUser(u){return !!(u&&u.is_anonymous===false&&u.app_metadata&&["kakao","custom:kakao-login"].includes(u.app_metadata.provider));}
+ function updateHeader(u){var top=id("backupTop");if(top)top.textContent=u?"내 기록 · 로그인 완료 ↗":"내 기록 · 로그인 ↗";}
+ function completeKakaoReturn(u){if(!pendingKakao()||!kakaoUser(u))return;clearPending();if(!canUse()){message("다른 계정의 기록 보호를 위해 백업·동기화를 차단했어요.");return;}var tab=document.querySelector('[data-tab="mapPanel"]');if(tab)tab.click();message("✅ 카카오 로그인 완료. 기존 기기 기록은 그대로 유지됩니다.");}
  function canUse(){return !!(currentUser&&(!window.nawabomAccountGuard||window.nawabomAccountGuard.compatible(currentUser)));}
  function setBusy(value){busy=value;login.disabled=value;kakao.disabled=value;logout.disabled=value||!currentUser;upload.disabled=value||!canUse();restore.disabled=value||!canUse();}
  function validUser(user){return !!(user&&user.id&&user.is_anonymous!==true&&(user.email||user.is_anonymous===false&&user.app_metadata&&["kakao","custom:kakao-login"].includes(user.app_metadata.provider)));}
@@ -56,23 +62,25 @@
     email.value=currentUser.email||"";
     email.disabled=true;
     login.hidden=true;kakao.hidden=true;logout.hidden=false;
+    updateHeader(currentUser);completeKakaoReturn(currentUser);
    }else{
     account.textContent="현재 개인 서버 백업 계정이 연결되지 않았어요. 카카오 또는 이메일 로그인 후 사용할 수 있어요.";
-    email.disabled=false;login.hidden=false;kakao.hidden=false;logout.hidden=true;
+    email.disabled=false;login.hidden=false;kakao.hidden=false;logout.hidden=true;updateHeader(null);
    }
   }catch(err){
    currentUser=null;
    account.textContent="로그인 상태를 확인할 수 없어요: "+friendlyError(err);
-   email.disabled=false;login.hidden=false;kakao.hidden=false;logout.hidden=true;
+   email.disabled=false;login.hidden=false;kakao.hidden=false;logout.hidden=true;updateHeader(null);
   }finally{setBusy(false);}
  }
  kakao.addEventListener("click",async function(){
   if(busy||currentUser)return;
   setBusy(true);message("카카오 로그인으로 이동하고 있어요…");
   try{
+   try{sessionStorage.setItem(KAKAO_PENDING,String(Date.now()));}catch(ignore){}
    var r=await bridge.client().auth.signInWithOAuth({provider:"custom:kakao-login",options:{redirectTo:window.location.origin+window.location.pathname}});
    if(r.error)throw r.error;
-  }catch(err){message("⚠️ 카카오 로그인 실패: "+friendlyError(err));setBusy(false);}
+  }catch(err){clearPending();message("⚠️ 카카오 로그인 실패: "+friendlyError(err));setBusy(false);}
  });
  login.addEventListener("click",async function(){
   if(busy)return;
