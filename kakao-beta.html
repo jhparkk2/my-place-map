@@ -3438,4 +3438,42 @@ support.appendChild(tools);
 var steps=tools.querySelector(".beta-steps");if(steps&&steps.children[2])steps.children[2].textContent="좋아요 기능 확인하기 (이 테스트 버전에서 공유는 비활성)";
 panel.insertBefore(account,warning);panel.insertBefore(sync,warning);panel.insertBefore(data,warning);panel.insertBefore(support,warning);
 panel.dataset.compactPreview="1";
+})();</script><script id="preview-withdrawal-check-js">(function previewWithdrawalCheck(){
+ "use strict";
+ var panel=document.getElementById("managePanel"),bridge=window.nawabomCloudBridge;
+ if(!panel||!bridge||panel.querySelector("#previewWithdrawalCheck"))return;
+ var accountStatus=panel.querySelector("#cloudAccountStatus"),account=accountStatus&&accountStatus.closest(".backup");
+ if(!account)return;
+ var section=document.createElement("details");section.className="manage-fold";section.id="previewWithdrawalCheck";
+ section.innerHTML='<summary>회원 탈퇴 안내 (준비 중)</summary><p>탈퇴 전에 삭제 대상과 남을 수 있는 기록을 확인해요. 지금은 확인만 가능하며, 계정이나 파일을 삭제하지 않습니다.</p><p>현재 기기의 장소와 서버의 테스트 백업·동기화 파일만 확인해요. 운영 기록, 공유 링크, 다른 기기의 복원본 및 내보낸 JSON 파일은 이 점검 범위에 포함되지 않아요.</p><div class="actions"><button type="button" class="btn light" id="previewWithdrawalInspect">탈퇴 전 기록 확인</button></div><p class="subtle" id="previewWithdrawalResult" role="status" aria-live="polite">실제 회원 탈퇴는 아직 지원하지 않습니다.</p>';
+ account.appendChild(section);
+ var button=section.querySelector("#previewWithdrawalInspect"),status=section.querySelector("#previewWithdrawalResult"),seq=0;
+ function eligible(u){return !!(u&&u.id&&u.is_anonymous===false&&u.app_metadata&&["kakao","custom:kakao-login"].includes(u.app_metadata.provider)&&window.nawabomAccountGuard&&window.nawabomAccountGuard.compatible(u));}
+ async function verified(client){var r=await client.auth.getUser();if(r.error||!eligible(r.data&&r.data.user))throw Error("현재 기기와 연결된 카카오 계정으로 로그인해 주세요.");return r.data.user;}
+ async function list(bucket,folder){
+  var all=[];
+  for(var offset=0;offset<10000;offset+=100){
+   var r=await bucket.list(folder,{limit:100,offset:offset,sortBy:{column:"name",order:"asc"}});
+   if(r.error)throw Error("서버 파일 목록을 확인하지 못했어요.");
+   var batch=r.data||[];all=all.concat(batch);if(batch.length<100)return all;
+  }
+  throw Error("서버 파일이 너무 많아 확인을 중단했어요.");
+ }
+ button.addEventListener("click",async function(){
+  if(button.disabled)return;
+  var run=++seq;button.disabled=true;status.textContent="삭제하지 않고 기록을 확인하고 있어요…";
+  try{
+   var client=bridge.client(),user=await verified(client),uid=user.id;
+   var storage=client.storage.from("nawabom-private-backups");
+   var result=await Promise.all([bridge.readLocal(),list(storage,uid),list(storage,uid+"/kakao-preview-sync-v1")]);
+   var check=await verified(client);if(check.id!==uid)throw Error("점검 중 계정이 변경되었어요.");
+   if(run!==seq)return;
+   var local=result[0],root=result[1],sync=result[2];
+   var manual=root.filter(function(x){return x.id&&x.name==="kakao-preview-v1.json";}).length;
+   var files=sync.filter(function(x){return x.id&&/^[a-f0-9]{64}\.json$/.test(x.name);}).length;
+   status.textContent="✅ 확인 완료 · 기기 장소 "+local.length+"개 · 테스트 수동 백업 파일 "+manual+"개 · 테스트 동기화 파일 "+files+"개 (삭제 이력 포함 가능). 계정과 기록은 변경하지 않았어요.";
+  }catch(err){if(run===seq)status.textContent="⚠️ "+String(err&&err.message||"점검을 완료하지 못했어요.")+" 아무 기록도 삭제하지 않았어요.";}
+  finally{if(run===seq)button.disabled=false;}
+ });
+ try{bridge.client().auth.onAuthStateChange(function(event){if(event==="SIGNED_OUT"||event==="SIGNED_IN"||event==="USER_UPDATED"){seq++;button.disabled=false;status.textContent="계정 상태가 바뀌었어요. 다시 확인해 주세요.";}});}catch(e){}
 })();</script></body></html>
