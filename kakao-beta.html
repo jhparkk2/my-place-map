@@ -3452,17 +3452,52 @@ panel.dataset.compactPreview="1";
  rehearsal.hidden=true;
  rehearsal.innerHTML='<hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><h4>탈퇴 의사 확인 (연습)</h4><p>정식 탈퇴 시 계정과 서버 기록은 삭제 대상이 됩니다. 기기 내 복원본, 내보낸 백업 파일, 공유한 자료는 별도 처리가 필요할 수 있습니다.</p><p>현재는 연습 단계이며 실제로 삭제하거나 탈퇴 요청을 보내지 않습니다.</p><label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.6"><input id="previewWithdrawalAgree" type="checkbox" style="width:18px;height:18px;flex:none;margin-top:2px">위 안내를 확인했어요.</label><div class="actions"><button type="button" id="previewWithdrawalRehearse" class="btn light" disabled>탈퇴 절차 연습하기</button></div><p class="subtle" role="status" aria-live="polite" id="previewWithdrawalRehearsalStatus"></p>';
  section.appendChild(rehearsal);
+ var probe=document.createElement("div");probe.hidden=true;
+ probe.innerHTML='<hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><h4>서버 임시 파일 삭제 테스트</h4><p>별도 임시 파일 하나를 생성·조회·삭제합니다. 기존 장소, 사진, 백업 및 계정은 삭제하지 않아요.</p><div class="actions"><button type="button" class="btn light" id="previewDeleteProbe">임시 파일 삭제 테스트</button></div><p class="subtle" role="status" aria-live="polite" id="previewDeleteProbeStatus"></p>';
+ rehearsal.appendChild(probe);
+ var probeBtn=probe.querySelector("#previewDeleteProbe"),probeStatus=probe.querySelector("#previewDeleteProbeStatus"),probeBusy=false;
+ function resetProbe(){probe.hidden=true;probeStatus.textContent="";probeBtn.disabled=probeBusy;}
+ async function previewCounts(client){
+  var r=await client.functions.invoke("nawabom-account-delete-preview",{method:"POST",body:{mode:"preview"}});
+  var d=r.data;
+  if(r.error||!d||d.success!==true||d.mode!=="preview"||d.deleted!==false||!Number.isSafeInteger(d.backupCount)||!Number.isSafeInteger(d.syncCount)||d.backupCount<0||d.syncCount<0)throw Error("기존 서버 파일 개수를 확인하지 못했어요.");
+  return d;
+ }
+ probeBtn.addEventListener("click",async function(){
+  if(probeBusy||probe.hidden||!checkedUid||!agree.checked)return;
+  if(!confirm("별도 임시 파일만 생성하고 삭제할까요? 실제 회원 탈퇴는 실행하지 않습니다."))return;
+  var run=seq,expected=checkedUid;probeBusy=true;probeBtn.disabled=true;button.disabled=true;practice.disabled=true;agree.disabled=true;probeStatus.textContent="임시 파일을 점검하고 있어요…";
+  try{
+   var client=bridge.client(),user=await verified(client);
+   if(user.id!==expected||run!==seq)throw Error("계정이 변경되었어요.");
+   var before=await previewCounts(client);
+   var localBefore=(await bridge.readLocal()).length;
+   var current=await verified(client);
+   if(current.id!==expected||run!==seq)throw Error("계정이 변경되었어요.");
+   var result=await client.functions.invoke("nawabom-account-delete-test",{method:"POST",body:{mode:"delete-test"}});
+   if(result.error){var code=result.error.context&&result.error.context.status;throw Error("임시 파일 테스트 실패"+(code?" (HTTP "+code+")":"")+".");}
+   var d=result.data;
+   if(!d||d.success!==true||d.mode!=="delete-test"||d.uploaded!==true||d.verified!==true||d.deleted!==true||d.accountDeleted!==false||d.existingRecordsChanged!==false)throw Error("임시 파일 삭제 결과를 확인하지 못했어요.");
+   var after=await previewCounts(client),localAfter=(await bridge.readLocal()).length;
+   var finalUser=await verified(client);
+   if(run!==seq||finalUser.id!==expected)return;
+   if(before.backupCount!==after.backupCount||before.syncCount!==after.syncCount||localBefore!==localAfter)throw Error("테스트 전후 기록 개수가 달라요. 동기화 상태를 확인해 주세요.");
+   probeStatus.textContent="✅ 임시 파일 생성·조회·삭제 확인 완료. 기기 장소 "+localAfter+"개 · 테스트 백업 "+after.backupCount+"개 · 테스트 동기화 파일 "+after.syncCount+"개 (전후 개수 일치). 회원 계정 유지.";
+  }catch(err){if(run===seq)probeStatus.textContent="⚠️ "+String(err&&err.message||"점검 실패")+" 실패 시 임시 파일이 남아 있을 수 있어요.";}
+  finally{probeBusy=false;probeBtn.disabled=false;button.disabled=false;agree.disabled=false;practice.disabled=!agree.checked||!checkedUid;}
+ });
  var agree=rehearsal.querySelector("#previewWithdrawalAgree"),practice=rehearsal.querySelector("#previewWithdrawalRehearse"),practiceStatus=rehearsal.querySelector("#previewWithdrawalRehearsalStatus"),checkedUid=null;
- function resetRehearsal(){checkedUid=null;rehearsal.hidden=true;agree.checked=false;practice.disabled=true;practiceStatus.textContent="";}
- agree.addEventListener("change",function(){practice.disabled=!agree.checked||!checkedUid;practiceStatus.textContent="";});
+ function resetRehearsal(){resetProbe();checkedUid=null;rehearsal.hidden=true;agree.checked=false;practice.disabled=true;practiceStatus.textContent="";}
+ agree.addEventListener("change",function(){resetProbe();practice.disabled=!agree.checked||!checkedUid;practiceStatus.textContent="";});
  practice.addEventListener("click",async function(){
-  if(practice.disabled||!agree.checked||!checkedUid)return;
+  if(probeBusy||practice.disabled||!agree.checked||!checkedUid)return;
   var expected=checkedUid,run=seq;practice.disabled=true;
   try{
    var current=await verified(bridge.client());
    if(run!==seq||checkedUid!==expected||current.id!==expected||!agree.checked)return;
    if(!confirm("탈퇴 절차를 연습할까요? 실제 회원 탈퇴나 데이터 삭제는 진행되지 않습니다.")){practiceStatus.textContent="연습을 취소했어요.";return;}
    practiceStatus.textContent="✅ 탈퇴 의사 확인 연습 완료. 실제 삭제나 탈퇴 요청은 실행하지 않았어요.";
+   probe.hidden=false;
   }catch(err){if(run===seq){resetRehearsal();status.textContent="계정 상태를 확인할 수 없어요. 기록을 다시 확인해 주세요.";}}
   finally{if(run===seq)practice.disabled=!agree.checked||!checkedUid;}
  });
@@ -3478,7 +3513,7 @@ panel.dataset.compactPreview="1";
   throw Error("서버 파일이 너무 많아 확인을 중단했어요.");
  }
  button.addEventListener("click",async function(){
-  if(button.disabled)return;
+  if(button.disabled||probeBusy)return;
   var run=++seq;resetRehearsal();button.disabled=true;status.textContent="삭제하지 않고 기록을 확인하고 있어요…";
   try{
    var client=bridge.client(),user=await verified(client),uid=user.id;
