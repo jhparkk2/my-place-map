@@ -3490,6 +3490,18 @@ panel.dataset.compactPreview="1";
    var manual=root.filter(function(x){return x.id&&x.name==="kakao-preview-v1.json";}).length;
    var files=sync.filter(function(x){return x.id&&/^[a-f0-9]{64}\.json$/.test(x.name);}).length;
    status.textContent="✅ 확인 완료 · 기기 장소 "+local.length+"개 · 테스트 수동 백업 파일 "+manual+"개 · 테스트 동기화 파일 "+files+"개 (삭제 이력 포함 가능). 계정과 기록은 변경하지 않았어요.";
+   var remote=await client.functions.invoke("nawabom-account-delete-preview",{method:"POST",body:{mode:"preview"}});
+   var after=await verified(client);
+   if(run!==seq)return;
+   if(after.id!==uid)throw Error("서버 점검 중 계정이 변경되었어요.");
+   if(remote.error){
+    var code=remote.error.context&&remote.error.context.status;
+    throw Error("서버 탈퇴 점검 함수 연결 실패"+(code?" (HTTP "+code+")":"")+". 기존 기록은 그대로 유지됩니다.");
+   }
+   var report=remote.data;
+   if(!report||report.success!==true||report.mode!=="preview"||report.deleted!==false||!Number.isSafeInteger(report.backupCount)||!Number.isSafeInteger(report.syncCount)||report.backupCount<0||report.syncCount<0)throw Error("서버 점검 응답을 확인할 수 없어요.");
+   if(report.backupCount!==manual||report.syncCount!==files)throw Error("서버와 앱의 파일 개수가 달라요. 동기화가 끝난 후 다시 확인해 주세요.");
+   status.textContent="✅ 서버 연동 확인 완료 · 기기 장소 "+local.length+"개 · 테스트 수동 백업 "+manual+"개 · 테스트 동기화 파일 "+files+"개. 앱과 서버 결과 일치. 삭제 없음.";
    checkedUid=uid;rehearsal.hidden=false;
   }catch(err){if(run===seq)status.textContent="⚠️ "+String(err&&err.message||"점검을 완료하지 못했어요.")+" 아무 기록도 삭제하지 않았어요.";}
   finally{if(run===seq)button.disabled=false;}
