@@ -726,6 +726,23 @@ button.memory-day[aria-pressed="true"] .memory-day-count{color:#effff4}
   textarea,select{font-size:16px!important}
  }
 }
+</style><style id="preview-management-compact-css">
+#managePanel .manage-compact-card{padding:15px 16px;margin:10px 0 14px}
+#managePanel .manage-compact-card h3{margin:0 0 9px;font-size:16px}
+#managePanel .manage-compact-card p{font-size:13px;line-height:1.55;margin:8px 0}
+#managePanel .manage-compact-card .actions{margin:8px 0}
+#managePanel .manage-fold{border:1px solid #e2e9e2;border-radius:13px;background:#fcfdfb;margin:9px 0;padding:0 11px}
+#managePanel .manage-fold>summary,#managePanel .manage-group>summary{cursor:pointer;color:var(--green);font-size:14px;font-weight:750;line-height:1.5;padding:13px 2px;overflow-wrap:anywhere}
+#managePanel .manage-fold[open]{padding-bottom:10px}
+#managePanel .manage-group{margin:10px 0 14px;padding:0 15px}
+#managePanel .manage-group>summary{padding:15px 0}
+#managePanel .manage-group[open]{padding-bottom:12px}
+#managePanel .manage-group .backup{margin:8px 0;padding:12px 0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;background:transparent}
+#managePanel .manage-group .backup h3{font-size:15px;margin:0 0 8px}
+#managePanel .manage-group .backup p{font-size:13px;line-height:1.55}
+#managePanel .manage-email:has(#cloudEmail:disabled){display:none}
+#managePanel .manage-privacy-note{color:var(--muted);font-size:12px!important}
+#managePanel .manage-compact-card [hidden]{display:none!important}
 </style></head>
 <body><div class="app">
 <header class="header"><div class="brand"><span class="brandicon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
@@ -3029,7 +3046,7 @@ window.addEventListener("hashchange",dispatchIncomingShare);
   '<div class="actions"><button type="button" class="btn secondary" id="cloudEmailSignIn">이메일 로그인 링크 보내기</button><button type="button" class="btn light" id="cloudSignOut" hidden>로그아웃</button></div>',
   '<p class="subtle" id="cloudAccountStatus" role="status" aria-live="polite">로그인 상태 확인 중…</p>',
   '<div class="actions"><button type="button" class="btn secondary" id="cloudUpload" disabled>☁️ 테스트 서버에 백업하기</button><button type="button" class="btn light" id="cloudRestore" disabled>📥 테스트 기록 복원하기</button></div>',
-  '<p class="subtle" id="cloudStatus" role="status" aria-live="polite">테스트 기록만 별도 서버 파일로 저장합니다. 운영 백업은 변경하지 않아요.</p>',
+  '<p class="subtle" id="previewCloudStatus" role="status" aria-live="polite">테스트 기록만 별도 서버 파일로 저장합니다. 운영 백업은 변경하지 않아요.</p>',
   '<p class="beta-note">⚠️ 테스트 전용 수동 백업입니다. 운영 백업과 자동 동기화에는 영향을 주지 않아요. 테스트 기록만 사용하고 공용 기기에서는 이용하지 마세요.</p>'
  ].join("");
  var warning=panel.querySelector(".alert");
@@ -3037,7 +3054,7 @@ window.addEventListener("hashchange",dispatchIncomingShare);
  function id(key){return document.getElementById(key);}
  var email=id("cloudEmail"), login=id("cloudEmailSignIn"), kakao=id("cloudKakaoSignIn"), logout=id("cloudSignOut"),
  upload=id("cloudUpload"), restore=id("cloudRestore"),
- account=id("cloudAccountStatus"), status=id("cloudStatus"),busy=false,currentUser=null;
+ account=id("cloudAccountStatus"), status=id("previewCloudStatus"),busy=false,currentUser=null;
  function message(s){status.textContent=s;}
  var KAKAO_PENDING="nawabom-kakao-preview-return-v1";
  function clearPending(){try{sessionStorage.removeItem(KAKAO_PENDING);}catch(e){}}
@@ -3382,4 +3399,43 @@ window.addEventListener("hashchange",dispatchIncomingShare);
  catch(err){textStatus("로그인 감시를 시작하지 못했어요: "+errorText(err));}
  refreshAccount();
 })();
-</script></body></html>
+</script><script id="preview-management-compact-js">(function compactPreviewManagement(){
+"use strict";
+var panel=document.getElementById("managePanel");
+if(!panel||panel.dataset.compactPreview==="1")return;
+function find(id){return panel.querySelector("#"+id);}
+function block(id){var el=find(id);return el&&el.closest(".backup");}
+var account=block("cloudAccountStatus"),sync=block("autoSyncStatus"),localExport=block("exportBtn"),localRestore=block("recoveryRestoreBtn"),localImport=block("importFile"),tools=block("betaHealthBtn"),warning=panel.querySelector(".alert");
+var kakao=find("cloudKakaoSignIn"),email=find("cloudEmail"),emailLogin=find("cloudEmailSignIn"),logout=find("cloudSignOut"),upload=find("cloudUpload"),accountStatus=find("cloudAccountStatus"),message=find("previewCloudStatus");
+if(!account||!sync||!localExport||!localRestore||!localImport||!tools||!warning||!kakao||!email||!emailLogin||!logout||!upload||!accountStatus||!message)return;
+var accountHeading=account.querySelector("h3"),accountIntro=account.querySelector("p"),accountNote=account.querySelector(".beta-note"),syncHeading=sync.querySelector("h3"),syncIntro=sync.querySelector("p"),syncNote=sync.querySelector(".beta-note"),emailField=email.closest("label"),emailActions=emailLogin.parentElement,manualActions=upload.parentElement;
+if(!accountHeading||!accountIntro||!accountNote||!syncHeading||!syncIntro||!syncNote||!emailField||!emailActions||!manualActions)return;
+function fold(label,klass){var d=document.createElement("details");d.className=klass;var s=document.createElement("summary");s.textContent=label;d.appendChild(s);return d;}
+function note(value){var p=document.createElement("p");p.className="manage-privacy-note";p.textContent=value;return p;}
+account.classList.add("manage-compact-card");
+sync.classList.add("manage-compact-card");
+accountHeading.textContent="👤 내 계정";
+syncHeading.textContent="🔄 자동 동기화";
+account.insertBefore(accountStatus,accountHeading.nextSibling);
+var emailFold=fold("다른 로그인 방법","manage-fold manage-email");
+account.insertBefore(emailFold,emailField);
+emailFold.appendChild(emailField);
+emailFold.appendChild(emailLogin);
+emailFold.appendChild(note("이 테스트 버전의 서버 백업·동기화는 카카오 계정 전용입니다."));
+var logoutBox=document.createElement("div");logoutBox.className="actions";account.insertBefore(logoutBox,emailActions);logoutBox.appendChild(logout);emailActions.remove();
+var manual=fold("서버 수동 백업 · 복원","manage-fold");
+account.appendChild(manual);
+accountIntro.textContent="테스트 장소·후기·사진을 별도 서버 파일로 백업하거나, 기기에 없는 기록만 복원할 수 있어요.";
+manual.appendChild(accountIntro);manual.appendChild(manualActions);manual.appendChild(accountNote);
+account.insertBefore(note("로그아웃해도 이 기기의 기록은 남아요. 공용 기기에서는 사용하지 마세요."),manual);
+var syncInfo=fold("동기화 이용 안내","manage-fold");
+sync.appendChild(syncInfo);syncInfo.appendChild(syncIntro);syncInfo.appendChild(syncNote);
+sync.insertBefore(note("같은 카카오 계정의 기기에서 추가·수정·삭제를 맞춥니다."),syncInfo);
+var data=fold("📁 파일 백업 및 기기 복원","backup manage-group");
+data.appendChild(localExport);data.appendChild(localRestore);data.appendChild(localImport);
+var support=fold("🌱 체험 안내 및 연결 점검","backup manage-group");
+support.appendChild(tools);
+var steps=tools.querySelector(".beta-steps");if(steps&&steps.children[2])steps.children[2].textContent="좋아요 기능 확인하기 (이 테스트 버전에서 공유는 비활성)";
+panel.insertBefore(account,warning);panel.insertBefore(sync,warning);panel.insertBefore(data,warning);panel.insertBefore(support,warning);
+panel.dataset.compactPreview="1";
+})();</script></body></html>
